@@ -170,9 +170,9 @@ Feature: Build and publish the website
     Then "My Inner Enlightenment" and "Original" are at the top of the screen
 
   @OP-05.26
-  Scenario: The Portuguese page is marked as the original and has no "Original" switch
+  Scenario: The Portuguese page has no "Original" switch and no mark that looks like one
     When the website is built
-    Then the page "pt/o-tempo/" contains "Texto original"
+    Then the page "pt/o-tempo/" does not contain "Texto original"
     And the page "pt/o-tempo/" does not contain "show-original"
 
   @OP-05.28

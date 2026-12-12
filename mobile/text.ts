@@ -22,3 +22,12 @@ export function readable(message: Message): Message {
     note: show(message.note),
   };
 }
+
+// UC-08: the notification time as the phone's clock shows it: 08:00, or 8:00 AM where people use 12 hours.
+export function timeText(hour: number, minute: number, locale?: string): string {
+  return new Date(2000, 0, 1, hour, minute).toLocaleTimeString(locale, { hour: uses24Hours(locale) ? '2-digit' : 'numeric', minute: '2-digit' });
+}
+
+export function uses24Hours(locale?: string): boolean {
+  return !new Intl.DateTimeFormat(locale, { hour: 'numeric' }).resolvedOptions().hour12;
+}

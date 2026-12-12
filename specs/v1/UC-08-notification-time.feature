@@ -14,11 +14,18 @@ Feature: Change the notification time
     When the app is closed and reopened
     Then settings show 07:30
 
+  @UC-08.9
+  Scenario: The time is shown as the phone's clock shows it
+    Given the phone uses a 12-hour clock
+    Then the time in settings reads "8:00 AM" and the picker has AM and PM
+    Given the phone uses a 24-hour clock
+    Then the time in settings reads "08:00"
+
   @UC-08.8
   Scenario: Settings have their own screen
     Given I am reading a message
     When I open the menu at the top right and tap "Settings"
-    Then a Settings screen shows the notification switch and the time
+    Then a Settings screen shows the languages first, then the notification switch, the time and the test notification
     When I tap "Back"
     Then I see the message again
 

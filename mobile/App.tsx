@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { AppState, Image, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
+import { AppState, BackHandler, Image, Linking, Modal, Pressable, ScrollView, Share, StatusBar, StyleSheet, Switch, Text, useColorScheme, View } from 'react-native';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
@@ -16,7 +16,7 @@ import { dayKey, fillPlan, type Plan } from './plan';
 import { bookName, completeLabels, findMessage, originalLink, shareLink, withOriginal, type Book } from './language';
 import { isDownloaded, loadLanguage } from './download';
 import { toggleFavourite } from './favourites';
-import { readable } from './text';
+import { readable, timeText, uses24Hours } from './text';
 
 
 // UC-12: every language in the list has a name, whether or not it is downloaded yet.
@@ -117,11 +117,23 @@ async function scheduleDays(settings: Settings): Promise<{ plan: Plan; allowed: 
   return { plan, allowed: true };
 }
 
-// The same colours as the website: a clear spring's cool paper, slate ink and teal.
-const colors = { paper: '#f6f8f7', ink: '#1d2b2c', muted: '#566464', spring: '#17605b', rule: '#d3dfdc', warning: '#a3261b' };
+// The same colours as the website: a clear spring's cool paper, slate ink and teal, and its dark version at night.
+const lightColors = { paper: '#f6f8f7', ink: '#1d2b2c', muted: '#566464', spring: '#17605b', rule: '#d3dfdc', warning: '#a3261b' };
+const darkColors = { paper: '#101718', ink: '#dde7e5', muted: '#9aa9a8', spring: '#79c2b8', rule: '#2a3a3a', warning: '#f08a80' };
+
+// The colours and styles for the phone's light or dark setting.
+function useTheme() {
+  const colors = useColorScheme() === 'dark' ? darkColors : lightColors;
+  return { colors, styles: makeStyles(colors) };
+}
+
+// #190: the top bar starts below the phone's status bar, and the menu opens right under the bar.
+const BAR_TOP = (StatusBar.currentHeight ?? 24) + 24;
+const MENU_TOP = BAR_TOP + 44;
 
 // A full-width button. The main action is filled; the others are outlined.
 function Action({ title, onPress, main = false }: { title: string; onPress: () => void; main?: boolean }) {
+  const { styles } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -136,8 +148,10 @@ function Action({ title, onPress, main = false }: { title: string; onPress: () =
 // Every screen: the app's name fixed at the top, so people always know which app this is,
 // and the page scrolling under it.
 function Screen({ action, children }: { action?: ReactNode; children: ReactNode }) {
+  const { colors, styles } = useTheme();
   return (
     <View style={styles.app}>
+      <StatusBar barStyle={colors === darkColors ? 'light-content' : 'dark-content'} />
       <View style={styles.appBar}>
         <Image source={require('./assets/icon.png')} style={styles.appIcon} />
         <Text style={styles.appName}>{expo.name}</Text>
@@ -158,6 +172,7 @@ const MENU = [
 
 // The menu button: three bars, like the website's.
 function MenuButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const { styles } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.menuButton}>
       <View style={styles.bar} />
@@ -167,8 +182,20 @@ function MenuButton({ label, onPress }: { label: string; onPress: () => void }) 
   );
 }
 
+// The round button that shows a random message. "⇄" is a plain symbol, drawn the same on every phone (not an emoji).
+function RandomButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const { styles } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.randomButton}>
+      <Text style={styles.randomButtonText}>⇄</Text>
+    </Pressable>
+  );
+}
+
 export default function App() {
+  const { colors, styles } = useTheme();
   const [messageId, setMessageId] = useState<number>();
+  const [todayId, setTodayId] = useState<number>(); // UC-03.7: today's message, to find it again after others
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [allowed, setAllowed] = useState(true);
   const [screen, setScreen] = useState<'message' | 'settings' | 'index' | 'favourites' | 'study-groups'>('message');
@@ -199,6 +226,7 @@ export default function App() {
         setSettings(saved);
         const { plan, allowed } = await scheduleDays(saved);
         setAllowed(allowed);
+        setTodayId(plan[today]);
         // On the first open, a message opened from a notification (UC-02) stays.
         setMessageId((current) => (isNewDay ? plan[today] : (current ?? plan[today])));
       });
@@ -215,6 +243,17 @@ export default function App() {
     const id = tapped?.notification.request.content.data?.id;
     if (typeof id === 'number') setMessageId(id);
   }, [tapped]);
+
+  // #189: the phone's Back button goes back one step, like "Back" on screen; on the message it closes the app.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (screen === 'message') return false;
+      if (screen === 'index' && indexBook) setIndexBook(undefined);
+      else setScreen('message');
+      return true;
+    });
+    return () => subscription.remove();
+  }, [screen, indexBook]);
 
   // UC-05.3: the current message follows the chosen language.
   const message = messageIn(settings.language, messageId);
@@ -241,7 +280,7 @@ export default function App() {
   function pickTime() {
     DateTimePickerAndroid.open({
       mode: 'time',
-      is24Hour: true,
+      is24Hour: uses24Hours(),
       value: new Date(2000, 0, 1, settings.hour, settings.minute),
       onChange: (event, date) => {
         if (event.type === 'set' && date) changeSettings({ ...settings, hour: date.getHours(), minute: date.getMinutes() });
@@ -291,7 +330,14 @@ export default function App() {
     });
   }
 
-  if (!message || !fontsLoaded) return null;
+  // UC-03.8: until the message and the font are ready, the app's icon on the page's colour, not a blank screen.
+  if (!message || !fontsLoaded) {
+    return (
+      <View style={[styles.app, styles.loading]}>
+        <Image source={require('./assets/icon.png')} style={styles.appIcon} />
+      </View>
+    );
+  }
 
   // The menu is on every screen: the button in the top bar, and the list that opens under it.
   const menuButton = <MenuButton label={t.menu} onPress={() => setMenuOpen(true)} />;
@@ -324,26 +370,25 @@ export default function App() {
     return (
       <Screen action={menuButton}>
         {menuModal}
-        <Text style={styles.title}>{t.index}</Text>
-        <View style={styles.actions}>
-          {books.map((book) => (
-            <View key={book.slug} style={styles.bookRow}>
-              <View style={styles.bookAction}>
-                <Action title={bookNameIn(settings.language, book.slug)} onPress={() => setIndexBook(book.slug)} main={book.slug === indexBook} />
-              </View>
-              <Pressable accessibilityRole="button" accessibilityLabel={t.getInspired} onPress={() => showRandomFromBook(book.slug)} style={styles.randomButton}>
-                <Text style={styles.randomButtonText}>📄</Text>
-              </Pressable>
-            </View>
-          ))}
-        </View>
-        {indexBook && (
+        {indexBook ? (
           <View style={styles.bookHeading}>
             <Text style={styles.bookTitle}>{bookNameIn(settings.language, indexBook)}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={t.getInspired} onPress={() => showRandomFromBook(indexBook)} style={styles.randomButton}>
-              <Text style={styles.randomButtonText}>📄</Text>
-            </Pressable>
+            <RandomButton label={t.getInspired} onPress={() => showRandomFromBook(indexBook)} />
           </View>
+        ) : (
+          <>
+            <Text style={styles.title}>{t.index}</Text>
+            <View style={styles.actions}>
+              {books.map((book) => (
+                <View key={book.slug} style={styles.bookRow}>
+                  <View style={styles.bookAction}>
+                    <Action title={bookNameIn(settings.language, book.slug)} onPress={() => setIndexBook(book.slug)} />
+                  </View>
+                  <RandomButton label={t.getInspired} onPress={() => showRandomFromBook(book.slug)} />
+                </View>
+              ))}
+            </View>
+          </>
         )}
         {bookMessages.map((m) => (
           <Text
@@ -413,28 +458,7 @@ export default function App() {
         {menuModal}
         <Text style={styles.title}>{t.settings}</Text>
         <View style={styles.settings}>
-          <View style={styles.row}>
-            <Text style={styles.label}>{t.dailyNotification}</Text>
-            <Switch
-              value={settings.enabled}
-              onValueChange={(enabled) => changeSettings({ ...settings, enabled })}
-              trackColor={{ true: colors.spring }}
-            />
-          </View>
-          {settings.enabled && (
-            <Action
-              title={`${t.time}: ${String(settings.hour).padStart(2, '0')}:${String(settings.minute).padStart(2, '0')}`}
-              onPress={pickTime}
-            />
-          )}
-          {settings.enabled && !allowed && (
-            <View>
-              <Text style={styles.warning}>{t.notificationsBlocked}</Text>
-              <Action title={t.openPhoneSettings} onPress={() => Linking.openSettings()} />
-            </View>
-          )}
-          <Action title={t.testNotification} onPress={sendTest} />
-          <Text style={[styles.label, styles.section]}>{t.language}</Text>
+          <Text style={styles.label}>{t.language}</Text>
           {Object.entries(names).map(([language, { name }]) => (
             <Action
               key={language}
@@ -454,6 +478,27 @@ export default function App() {
               {names[failedDownload].name} {t.downloadFailed}
             </Text>
           )}
+          <View style={[styles.row, styles.section]}>
+            <Text style={styles.label}>{t.dailyNotification}</Text>
+            <Switch
+              value={settings.enabled}
+              onValueChange={(enabled) => changeSettings({ ...settings, enabled })}
+              trackColor={{ true: colors.spring }}
+            />
+          </View>
+          {settings.enabled && (
+            <Action
+              title={`${t.time}: ${timeText(settings.hour, settings.minute)}`}
+              onPress={pickTime}
+            />
+          )}
+          {settings.enabled && !allowed && (
+            <View>
+              <Text style={styles.warning}>{t.notificationsBlocked}</Text>
+              <Action title={t.openPhoneSettings} onPress={() => Linking.openSettings()} />
+            </View>
+          )}
+          <Action title={t.testNotification} onPress={sendTest} />
           <Action title={t.back} onPress={() => setScreen('message')} main />
         </View>
       </Screen>
@@ -474,13 +519,12 @@ export default function App() {
       accessibilityRole="switch"
       accessibilityState={{ checked: showOriginal }}
       onPress={() => setShowOriginal(!showOriginal)}
+      hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
       style={[styles.pill, showOriginal && styles.pillOn]}
     >
       <Text style={[styles.pillText, showOriginal && styles.pillTextOn]}>{t.original}</Text>
     </Pressable>
-  ) : (
-    <Text style={[styles.pill, styles.originalMark]}>{portugueseLabels.original}</Text>
-  );
+  ) : null;
 
   return (
     <Screen
@@ -506,6 +550,7 @@ export default function App() {
       {saveFailed && <Text style={styles.warning}>{t.favouriteNotSaved}</Text>}
       {comparing && <Text style={[styles.paragraph, styles.original]}>{original.title}</Text>}
       <Text style={styles.source}>
+        {message.id === todayId && `${t.today} · `}
         {bookNameIn(settings.language, message.book ?? '')} · {message.chapter}
       </Text>
       {paragraphs.map((paragraph, i) => (
@@ -516,6 +561,7 @@ export default function App() {
       {message.signature && <Text style={styles.signature}>{message.signature}</Text>}
       <View style={styles.actions}>
         <Action title={t.anotherMessage} onPress={showAnother} main />
+        {todayId !== undefined && message.id !== todayId && <Action title={t.todaysMessage} onPress={() => setMessageId(todayId)} />}
         <Action title={t.share} onPress={share} />
         <Action title={t.readOriginal} onPress={() => Linking.openURL(originalLink(message.url, settings.language))} />
       </View>
@@ -531,52 +577,54 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
-  app: { flex: 1, backgroundColor: colors.paper },
-  appBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 48, paddingBottom: 12, paddingHorizontal: 16, borderBottomWidth: 1, borderColor: colors.rule },
-  appIcon: { width: 28, height: 28, borderRadius: 6 },
-  appName: { flex: 1, fontSize: 16, fontWeight: '600', color: colors.ink },
-  page: { padding: 24, paddingBottom: 48 },
-  title: { fontFamily: 'Literata_600SemiBold', fontSize: 34, lineHeight: 42, letterSpacing: -0.5, color: colors.ink, marginBottom: 6 },
-  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  titleText: { flex: 1 },
-  star: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  starText: { fontSize: 30, color: colors.spring },
-  source: { fontSize: 14, marginTop: 16, color: colors.muted, marginBottom: 28 },
-  paragraph: { fontFamily: 'Literata_400Regular', fontSize: 19, lineHeight: 31, color: colors.ink, marginBottom: 16 },
-  signature: { fontFamily: 'Literata_400Regular_Italic', fontSize: 19, color: colors.ink, textAlign: 'right', marginTop: 12 },
-  actions: { gap: 12, marginTop: 40 },
-  action: { minHeight: 52, borderRadius: 26, borderWidth: 1.5, borderColor: colors.spring, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
-  mainAction: { backgroundColor: colors.spring },
-  pressed: { opacity: 0.7, transform: [{ scale: 0.98 }] },
-  actionText: { fontSize: 17, fontWeight: '600', color: colors.spring },
-  mainActionText: { color: colors.paper },
-  menuButton: { width: 40, height: 48, marginVertical: -10, marginRight: -8, alignItems: 'center', justifyContent: 'center', gap: 5 },
-  bar: { width: 22, height: 2, borderRadius: 1, backgroundColor: colors.ink },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.15)' },
-  menu: { position: 'absolute', top: 92, right: 16, minWidth: 200, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.rule, elevation: 6, shadowColor: colors.ink },
-  menuItem: { paddingVertical: 14, paddingHorizontal: 20 },
-  menuItemText: { fontSize: 17, color: colors.ink },
-  settings: { gap: 12, marginTop: 24 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52, borderBottomWidth: 1, borderColor: colors.rule },
-  label: { fontSize: 18, color: colors.ink },
-  section: { marginTop: 20 },
-  warning: { color: colors.warning, marginBottom: 8 },
-  pill: { alignSelf: 'flex-start', borderWidth: 1.5, borderColor: colors.spring, borderRadius: 18, paddingVertical: 4, paddingHorizontal: 12 },
-  pillOn: { backgroundColor: colors.spring },
-  pillText: { fontSize: 14, fontWeight: '600', color: colors.spring },
-  pillTextOn: { color: colors.paper },
-  originalMark: { borderColor: colors.rule, fontSize: 14, color: colors.muted },
-  epigraph: { fontFamily: 'Literata_400Regular_Italic' },
-  original: { fontFamily: 'Literata_400Regular_Italic', color: colors.muted, borderLeftWidth: 3, borderColor: colors.rule, paddingLeft: 12 },
-  link: { textDecorationLine: 'underline', color: colors.spring },
-  disclaimer: { fontSize: 13, color: colors.muted, marginTop: 24 },
-  backButton: { marginTop: 32 },
-  bookTitle: { fontFamily: 'Literata_600SemiBold', fontSize: 24, letterSpacing: -0.3, color: colors.ink, flexShrink: 1 },
-  bookHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 36, marginBottom: 8 },
-  bookRow: { flexDirection: 'row', gap: 8 },
-  bookAction: { flex: 1 },
-  randomButton: { width: 52, height: 52, borderRadius: 26, borderWidth: 1.5, borderColor: colors.spring, alignItems: 'center', justifyContent: 'center' },
-  randomButtonText: { fontSize: 20 },
-  indexItem: { fontFamily: 'Literata_400Regular', fontSize: 18, color: colors.spring, paddingVertical: 14, borderBottomWidth: 1, borderColor: colors.rule },
-});
+function makeStyles(colors: typeof lightColors) {
+  return StyleSheet.create({
+    app: { flex: 1, backgroundColor: colors.paper },
+    loading: { alignItems: 'center', justifyContent: 'center' },
+    appBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: BAR_TOP, paddingBottom: 12, paddingHorizontal: 16, borderBottomWidth: 1, borderColor: colors.rule },
+    appIcon: { width: 28, height: 28, borderRadius: 6 },
+    appName: { flex: 1, fontSize: 16, fontWeight: '600', color: colors.ink },
+    page: { padding: 24, paddingBottom: 48 },
+    title: { fontFamily: 'Literata_600SemiBold', fontSize: 34, lineHeight: 42, letterSpacing: -0.5, color: colors.ink, marginBottom: 6 },
+    titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+    titleText: { flex: 1 },
+    star: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    starText: { fontSize: 30, color: colors.spring },
+    source: { fontSize: 14, marginTop: 16, color: colors.muted, marginBottom: 28 },
+    paragraph: { fontFamily: 'Literata_400Regular', fontSize: 19, lineHeight: 31, color: colors.ink, marginBottom: 16 },
+    signature: { fontFamily: 'Literata_400Regular_Italic', fontSize: 19, color: colors.ink, textAlign: 'right', marginTop: 12 },
+    actions: { gap: 12, marginTop: 40 },
+    action: { minHeight: 52, borderRadius: 26, borderWidth: 1.5, borderColor: colors.spring, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+    mainAction: { backgroundColor: colors.spring },
+    pressed: { opacity: 0.7, transform: [{ scale: 0.98 }] },
+    actionText: { fontSize: 17, fontWeight: '600', color: colors.spring },
+    mainActionText: { color: colors.paper },
+    menuButton: { width: 40, height: 48, marginVertical: -10, marginRight: -8, alignItems: 'center', justifyContent: 'center', gap: 5 },
+    bar: { width: 22, height: 2, borderRadius: 1, backgroundColor: colors.ink },
+    backdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.15)' },
+    menu: { position: 'absolute', top: MENU_TOP, right: 16, minWidth: 200, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.rule, elevation: 6, shadowColor: colors.ink },
+    menuItem: { paddingVertical: 14, paddingHorizontal: 20 },
+    menuItemText: { fontSize: 17, color: colors.ink },
+    settings: { gap: 12, marginTop: 24 },
+    row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52, borderBottomWidth: 1, borderColor: colors.rule },
+    label: { fontSize: 18, color: colors.ink },
+    section: { marginTop: 20 },
+    warning: { color: colors.warning, marginBottom: 8 },
+    pill: { alignSelf: 'flex-start', borderWidth: 1.5, borderColor: colors.spring, borderRadius: 18, paddingVertical: 4, paddingHorizontal: 12 },
+    pillOn: { backgroundColor: colors.spring },
+    pillText: { fontSize: 14, fontWeight: '600', color: colors.spring },
+    pillTextOn: { color: colors.paper },
+    epigraph: { fontFamily: 'Literata_400Regular_Italic' },
+    original: { fontFamily: 'Literata_400Regular_Italic', color: colors.muted, borderLeftWidth: 3, borderColor: colors.rule, paddingLeft: 12 },
+    link: { textDecorationLine: 'underline', color: colors.spring },
+    disclaimer: { fontSize: 13, color: colors.muted, marginTop: 24 },
+    backButton: { marginTop: 32 },
+    bookTitle: { fontFamily: 'Literata_600SemiBold', fontSize: 24, letterSpacing: -0.3, color: colors.ink, flexShrink: 1 },
+    bookHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 },
+    bookRow: { flexDirection: 'row', gap: 8 },
+    bookAction: { flex: 1 },
+    randomButton: { width: 52, height: 52, borderRadius: 26, borderWidth: 1.5, borderColor: colors.spring, alignItems: 'center', justifyContent: 'center' },
+    randomButtonText: { fontSize: 24, color: colors.spring },
+    indexItem: { fontFamily: 'Literata_400Regular', fontSize: 18, color: colors.spring, paddingVertical: 14, borderBottomWidth: 1, borderColor: colors.rule },
+  });
+}

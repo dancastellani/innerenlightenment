@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readable, showWindows1252 } from './text.ts';
+import { readable, showWindows1252, timeText, uses24Hours } from './text.ts';
 import type { Message } from '../scripts/parse-message.ts';
 
 test('#67, #71: codes 133 and 146 show as "…" and "’"', () => {
@@ -30,4 +30,17 @@ test('#67: every text of a message is shown readable, and missing ones stay miss
   } as Message;
   const shown = readable(message);
   assert.deepEqual([shown.title, shown.chapter, shown.paragraphs, shown.signature, shown.note], ['a…', null, ['b…', 'c’'], 'd…', null]);
+});
+
+test('UC-08: the time follows the phone clock, 24 or 12 hours', () => {
+  assert.equal(timeText(8, 0, 'pt-BR'), '08:00');
+  assert.equal(uses24Hours('pt-BR'), true);
+  assert.match(timeText(8, 0, 'en-US'), /^8:00\s?AM$/);
+  assert.equal(uses24Hours('en-US'), false);
+});
+
+test('UC-08: midnight and noon in both clocks', () => {
+  assert.equal(timeText(0, 0, 'pt-BR'), '00:00');
+  assert.match(timeText(0, 0, 'en-US'), /^12:00\s?AM$/);
+  assert.match(timeText(12, 5, 'en-US'), /^12:05\s?PM$/);
 });

@@ -3,7 +3,7 @@
  "menu": "Menu",
  "anotherMessage": "Outra mensagem",
  "getInspired": "Inspire-se",
- "readOriginal": "Leia o original",
+ "readOriginal": "Leia no fonteviva.org",
  "original": "Texto original",
  "disclaimer": "Aviso: as mensagens vêm de dados públicos em fonteviva.org, obrigado por disponibilizá-las. O projeto My Inner Enlightenment não se responsabiliza pelo seu conteúdo.",
  "title": "My Inner Enlightenment",
@@ -27,5 +27,7 @@
  "favourite": "Adicionar às favoritas",
  "removeFavourite": "Remover das favoritas",
  "noFavourites": "Nenhuma favorita ainda. Adicione uma mensagem às favoritas para encontrá-la aqui.",
- "favouriteNotSaved": "Não foi possível salvar. Tente novamente mais tarde."
+ "favouriteNotSaved": "Não foi possível salvar. Tente novamente mais tarde.",
+ "today": "Hoje",
+ "todaysMessage": "Mensagem de hoje"
 }

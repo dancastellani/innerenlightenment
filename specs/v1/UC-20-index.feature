@@ -6,7 +6,7 @@ Feature: Browse the messages by book
   Scenario: Open the index
     Given I am viewing a message
     When I open the menu at the top right and tap "Index"
-    Then I see the four books at the top: "Caminho Verdade e Vida", "Fonte Viva", "Pao Nosso" and "Vinha de Luz"
+    Then I see only the books, no messages: the four books: "Caminho Verdade e Vida", "Fonte Viva", "Pao Nosso" and "Vinha de Luz"
 
   @UC-20.8
   Scenario: The menu closes without opening anything
@@ -20,7 +20,7 @@ Feature: Browse the messages by book
   Scenario: Pick a book
     Given I am on the index
     When I tap "Fonte Viva"
-    Then I see the titles of the 181 messages of "Fonte Viva" in their book order
+    Then I see the name "Fonte Viva" and the titles of its 181 messages in their book order, and no other book
 
   @UC-20.3
   Scenario: Open a message from the index
@@ -32,16 +32,27 @@ Feature: Browse the messages by book
   Scenario: Go back
     Given I see the messages of "Fonte Viva"
     When I tap "Back"
-    Then I see the books again
+    Then I see the books again, and no messages
     And tapping "Back" again shows the message I was viewing
 
   @UC-20.9
   Scenario: Random message from one book with one tap
     Given I am on the index
-    When I tap the page icon beside "Fonte Viva" in the list of books
+    When I tap the shuffle icon (⇄) beside "Fonte Viva" in the list of books
     Then a message of "Fonte Viva" is shown
     # The same icon is beside the book name above its messages, once the book is picked.
     
+  # #189
+  @UC-20.11
+  Scenario: The phone's Back button goes back one step
+    Given I see the messages of "Fonte Viva"
+    When I press the phone's Back button
+    Then I see the books again
+    When I press the phone's Back button
+    Then I see the message I was viewing
+    When I press the phone's Back button
+    Then the app closes
+
   # Edge cases
 
   @UC-20.5
@@ -64,5 +75,5 @@ Feature: Browse the messages by book
 
   @UC-20.10
   Scenario: The random message never comes from another book
-    Given I tap the page icon beside "Fonte Viva" 50 times
+    Given I tap the shuffle icon (⇄) beside "Fonte Viva" 50 times
     Then every message shown belongs to "Fonte Viva"

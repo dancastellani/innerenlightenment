@@ -3,8 +3,8 @@
  "menu": "Menu",
  "anotherMessage": "Another message",
  "getInspired": "Get inspired",
- "readOriginal": "Read the original",
- "original": "Original",
+ "readOriginal": "Read on fonteviva.org",
+ "original": "Portuguese",
  "disclaimer": "Disclaimer: the messages come from publicly available data on fonteviva.org, thanks for making them available. The My Inner Enlightenment project is not responsible or liable for their content.",
  "translationDisclaimer": "This message was translated from the Portuguese (original) with AI and is provided as a best effort without guarantees.",
  "title": "My Inner Enlightenment",
@@ -28,5 +28,7 @@
  "favourite": "Add to favourites",
  "removeFavourite": "Remove from favourites",
  "noFavourites": "No favourites yet. Add a message to your favourites to find it here.",
- "favouriteNotSaved": "Could not save. Try again later."
+ "favouriteNotSaved": "Could not save. Try again later.",
+ "today": "Today",
+ "todaysMessage": "Today's message"
 }

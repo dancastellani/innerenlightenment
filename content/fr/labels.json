@@ -3,8 +3,8 @@
  "menu": "Menu",
  "anotherMessage": "Un autre message",
  "getInspired": "Inspirez-vous",
- "readOriginal": "Lisez l'original",
- "original": "Original",
+ "readOriginal": "Lisez sur fonteviva.org",
+ "original": "Portugais",
  "disclaimer": "Avertissement : les messages proviennent de données publiques sur fonteviva.org, merci de les rendre disponibles. Le projet My Inner Enlightenment n'est pas responsable de leur contenu.",
  "translationDisclaimer": "Ce message a été traduit du portugais (original) avec l'IA et est fourni au mieux, sans garantie.",
  "title": "My Inner Enlightenment",
@@ -28,5 +28,7 @@
  "favourite": "Ajouter aux favoris",
  "removeFavourite": "Retirer des favoris",
  "noFavourites": "Pas encore de favoris. Ajoutez un message à vos favoris pour le retrouver ici.",
- "favouriteNotSaved": "Impossible d'enregistrer. Réessayez plus tard."
+ "favouriteNotSaved": "Impossible d'enregistrer. Réessayez plus tard.",
+ "today": "Aujourd'hui",
+ "todaysMessage": "Message du jour"
 }

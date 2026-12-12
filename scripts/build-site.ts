@@ -17,7 +17,7 @@ import { showWindows1252 } from '../mobile/text.ts';
 type Content = { language: string; books: { slug: string; name: string }[]; labels: Labels; messages: Message[] };
 // One disclaimer per message page: `disclaimer` (the source, no liability), followed on translated messages
 // by `translationDisclaimer` (made by AI), which every language but Portuguese (the original) has.
-// `original` is the button that shows the Portuguese original (UC-18), and in Portuguese the mark that it is the original.
+// `original` is the button that shows the Portuguese original (UC-18).
 type Labels = {
   title: string;
   credit: string;
@@ -125,7 +125,7 @@ class Website {
   // The page button that opens a random message of the book.
   randomButton(content: Content, book: string): string {
     const label = escapeHtml(content.labels.getInspired);
-    return `<a class="random-button" href="random/${book}/" title="${label}" aria-label="${label}">📄</a>`;
+    return `<a class="random-button" href="random/${book}/" title="${label}" aria-label="${label}">⇄</a>`;
   }
 
   // The page button beside a book in the list at the top on the language page: opens a random message of that book.
@@ -216,7 +216,7 @@ class Website {
   }
 
   // UC-18: on a translation, an "Original" switch that shows the Portuguese text after each paragraph;
-  // it works without JavaScript (a checkbox, see style.css). The Portuguese page is marked as the original.
+  // it works without JavaScript (a checkbox, see style.css). The Portuguese page has no switch.
   // The switch sits in the page's top bar, so `checkbox` and `label` go to the layout, apart from the text.
   original(content: Content, message: Message): { checkbox: string; label: string; originalTitle: string; paragraphs: string } {
     const label = content.labels.original;
@@ -224,7 +224,7 @@ class Website {
     if (content.language === 'pt' || !original) {
       return {
         checkbox: '',
-        label: content.language === 'pt' ? `<span class="original-mark">${label}</span>` : '',
+        label: '',
         originalTitle: '',
         paragraphs: message.paragraphs.map((p, i) => paragraph(p, i === 0)).join('\n'),
       };

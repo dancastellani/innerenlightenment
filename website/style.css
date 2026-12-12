@@ -126,7 +126,7 @@ footer { margin-top: 4rem; border-top: 1px solid var(--rule); padding-top: 1.5re
 
 /* UC-18: the "Original" switch is a checkbox drawn as a button; when on, the Portuguese paragraphs show. */
 .show-original { position: absolute; opacity: 0; }
-.app-bar label, .original-mark {
+.app-bar label {
   padding: 0.2rem 0.7rem;
   border: 1.5px solid var(--spring);
   border-radius: 999px;
@@ -137,7 +137,6 @@ footer { margin-top: 4rem; border-top: 1px solid var(--rule); padding-top: 1.5re
 .app-bar label { cursor: pointer; }
 .show-original:checked ~ .app-bar label { background: var(--spring); color: var(--paper); }
 .show-original:focus-visible ~ .app-bar label { outline: 2px solid var(--spring); outline-offset: 3px; }
-.original-mark { border-color: var(--rule); color: var(--muted); }
 .original { display: none; color: var(--muted); font-style: italic; border-left: 3px solid var(--rule); padding-left: 1rem; }
 .show-original:checked ~ .original { display: block; }
 
@@ -150,7 +149,7 @@ footer { margin-top: 4rem; border-top: 1px solid var(--rule); padding-top: 1.5re
 .books li a:first-child { flex: 1; }
 .book-heading { display: flex; align-items: center; justify-content: space-between; margin: 2.5rem 0 0.5rem; }
 .book-heading h2 { margin: 0; }
-.random-button { padding: 0.1rem 0.6rem; border: 1.5px solid var(--spring); border-radius: 999px; font-size: 0.8rem; text-decoration: none; }
+.random-button { padding: 0 0.6rem; border: 1.5px solid var(--spring); border-radius: 999px; font-size: 1.1rem; text-decoration: none; }
 
 /* UC-13: the favourite star next to the message title, and the message when it can't be saved. */
 .title-row { display: flex; align-items: flex-start; gap: 0.5rem; }

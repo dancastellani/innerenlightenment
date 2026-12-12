@@ -17,6 +17,34 @@ Feature: See today's message when I open the app
     When any screen is shown and I scroll it to the end
     Then "My Inner Enlightenment" and the app's logo are still at the top of the screen
 
+  @UC-03.7
+  Scenario: Today's message is marked and can be found again
+    Given I am viewing today's message
+    Then its book line starts with "Today"
+    When I tap "Another message"
+    Then the message is not marked "Today" and there is a "Today's message" button
+    When I tap "Today's message"
+    Then today's message is shown again and the "Today's message" button is gone
+
+  @UC-03.8
+  Scenario: Opening the app does not flash a blank screen
+    When I open the app
+    Then I see the app's icon on the page's colour until today's message is ready
+
+  # #190
+  @UC-03.9
+  Scenario: The app's name is below the status bar and the menu opens under its button
+    Given a phone whose status bar is taller than usual
+    When any screen is shown
+    Then the app's name is fully visible, below the status bar
+    And the menu opens right under the menu button
+
+  @UC-03.10
+  Scenario: The app follows the phone's dark setting
+    Given the phone is set to dark
+    When I open the app
+    Then the screens use the dark colours of the website
+
   @UC-03.3
   Scenario: Notifications are off
     Given notifications are turned off
